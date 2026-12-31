@@ -10,9 +10,16 @@ const mongoUri =
     ? `mongodb+srv://${userName}:${passName}@cluster0.rrq7z.mongodb.net/${dbName}?retryWrites=true&w=majority`
     : '');
 
+const rawCorsOrigin = process.env.CORS_ORIGIN || '';
+const corsOrigin = rawCorsOrigin
+  ? rawCorsOrigin.includes(',')
+    ? rawCorsOrigin.split(',').map((o) => o.trim())
+    : rawCorsOrigin
+  : true;
+
 const env = {
   port: Number(process.env.PORT) || 5000,
-  corsOrigin: process.env.CORS_ORIGIN || true,
+  corsOrigin,
   stripeApiKey: process.env.STRIPE_APIKEY || '',
   dbName,
   mongoUri,
