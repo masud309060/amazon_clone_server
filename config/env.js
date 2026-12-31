@@ -20,7 +20,7 @@ const corsOrigin = rawCorsOrigin
 const env = {
   port: Number(process.env.PORT) || 5000,
   corsOrigin,
-  stripeApiKey: process.env.STRIPE_APIKEY || '',
+  stripeApiKey: process.env.STRIPE_SECRET_KEY || process.env.STRIPE_APIKEY || '',
   dbName,
   mongoUri,
 };
