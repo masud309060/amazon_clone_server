@@ -3,6 +3,7 @@ const cors = require('cors');
 const { MongoClient } = require('mongodb');
 const Stripe = require('stripe');
 const env = require('./config/env');
+const PRODUCTS = require('./data/products');
 
 const stripe = env.stripeApiKey ? new Stripe(env.stripeApiKey) : null;
 
@@ -96,12 +97,32 @@ app.post('/payments/create', async (req, res) => {
   }
 });
 
+app.get('/products', async (req, res) => {
+  try {
+    res.status(200).json(PRODUCTS);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load products' });
+  }
+});
+
+app.get('/products/:id', async (req, res) => {
+  const product = PRODUCTS.find((item) => item.id === req.params.id);
+  if (!product) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+  res.status(200).json(product);
+});
+
 app.get('/', (req, res) => {
   res.status(200).send('hello world');
 });
 
-connectDB().then(() => {
-  app.listen(env.port, () => {
-    console.log(`Server listening on port ${env.port}`);
+if (require.main === module) {
+  connectDB().then(() => {
+    app.listen(env.port, () => {
+      console.log(`Server listening on port ${env.port}`);
+    });
   });
-});
+}
+
+module.exports = { app, connectDB };
