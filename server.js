@@ -1,33 +1,31 @@
 const express = require('express');
 const cors = require('cors');
-require('dotenv').config();
 const { MongoClient } = require('mongodb');
 const Stripe = require('stripe');
+const env = require('./config/env');
 
-const port = process.env.PORT || 5000;
-const stripe = process.env.STRIPE_APIKEY ? new Stripe(process.env.STRIPE_APIKEY) : null;
+const stripe = env.stripeApiKey ? new Stripe(env.stripeApiKey) : null;
 
 // app config
 const app = express();
 
 // middleware
-app.use(cors({ origin: true }));
+app.use(cors({ origin: env.corsOrigin }));
 app.use(express.json());
 
 let orderCollection = null;
 
 async function connectDB() {
-  if (!process.env.USER_NAME || !process.env.PASS_NAME) {
-    console.warn('MongoDB credentials (USER_NAME, PASS_NAME) not set in .env; order routes will return 503.');
+  if (!env.mongoUri) {
+    console.warn('MongoDB credentials (MONGODB_URI or USER_NAME/PASS_NAME) not set in .env; order routes will return 503.');
     return;
   }
 
-  const uri = `mongodb+srv://${process.env.USER_NAME}:${process.env.PASS_NAME}@cluster0.rrq7z.mongodb.net/amazonClone?retryWrites=true&w=majority`;
-  const client = new MongoClient(uri);
+  const client = new MongoClient(env.mongoUri);
 
   try {
     await client.connect();
-    orderCollection = client.db('amazonClone').collection('orders');
+    orderCollection = client.db(env.dbName).collection('orders');
     console.log('Connected to MongoDB');
   } catch (err) {
     console.error('MongoDB connection error:', err.message);
@@ -97,7 +95,7 @@ app.get('/', (req, res) => {
 });
 
 connectDB().then(() => {
-  app.listen(port, () => {
-    console.log(`Server listening on port ${port}`);
+  app.listen(env.port, () => {
+    console.log(`Server listening on port ${env.port}`);
   });
 });
