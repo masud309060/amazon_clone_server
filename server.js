@@ -38,6 +38,9 @@ app.post('/order/details', async (req, res) => {
   }
   try {
     const orderOne = req.body;
+    if (!orderOne?.paymentIntentId || !Array.isArray(orderOne?.basket) || !orderOne.basket.length) {
+      return res.status(400).json({ error: 'Invalid order payload' });
+    }
     const result = await orderCollection.insertOne(orderOne);
     res.status(201).send(result.acknowledged);
   } catch (err) {
@@ -55,7 +58,10 @@ app.get('/order/details', async (req, res) => {
     if (!email) {
       return res.status(400).json({ error: 'Email query parameter is required' });
     }
-    const documents = await orderCollection.find({ email }).toArray();
+    const documents = await orderCollection
+      .find({ email })
+      .sort({ created: -1 })
+      .toArray();
     res.send(documents);
   } catch (err) {
     console.error(err);
