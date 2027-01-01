@@ -18,7 +18,7 @@ let orderCollection = null;
 
 async function connectDB() {
   if (!env.mongoUri) {
-    console.warn('MongoDB credentials (MONGODB_URI or USER_NAME/PASS_NAME) not set in .env; order routes will return 503.');
+    console.warn('MongoDB credentials (MONGODB_USERNAME, MONGODB_PASSWORD) not set in .env; order routes will return 503.');
     return;
   }
 

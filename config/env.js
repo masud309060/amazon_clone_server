@@ -1,14 +1,13 @@
 require('dotenv').config();
 
-const userName = process.env.USER_NAME || '';
-const passName = process.env.PASS_NAME || '';
-const dbName = process.env.DB_NAME || 'amazonClone';
+const mongodbUsername = process.env.MONGODB_USERNAME || '';
+const mongodbPassword = process.env.MONGODB_PASSWORD || '';
+const dbName = process.env.MONGODB_DB_NAME || 'amazonClone';
 
 const mongoUri =
-  process.env.MONGODB_URI ||
-  (userName && passName
-    ? `mongodb+srv://${userName}:${passName}@cluster0.rrq7z.mongodb.net/${dbName}?retryWrites=true&w=majority`
-    : '');
+  mongodbUsername && mongodbPassword
+    ? `mongodb+srv://${mongodbUsername}:${mongodbPassword}@cluster0.rrq7z.mongodb.net/${dbName}?retryWrites=true&w=majority`
+    : '';
 
 const rawCorsOrigin = process.env.CORS_ORIGIN || '';
 const corsOrigin = rawCorsOrigin
@@ -26,4 +25,3 @@ const env = {
 };
 
 module.exports = env;
-
