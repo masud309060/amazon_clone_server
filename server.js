@@ -1,68 +1,128 @@
 const express = require('express');
 const cors = require('cors');
-require('dotenv').config();
-const MongoClient = require('mongodb').MongoClient;
-const port = 5000
-const stripe = require('stripe')(`${process.env.STRIPE_APIKEY}`);
+const { MongoClient } = require('mongodb');
+const Stripe = require('stripe');
+const env = require('./config/env');
+const PRODUCTS = require('./data/products');
 
-// app config 
-const app = express()
+const stripe = env.stripeApiKey ? new Stripe(env.stripeApiKey) : null;
 
-// middleware 
-app.use(cors({ origin:true }))
-app.use(express.json())
+// app config
+const app = express();
 
-//pass = rcn6FMfN5flXLku5
-const uri = `mongodb+srv://${process.env.USER_NAME}:${process.env.PASS_NAME}@cluster0.rrq7z.mongodb.net/<dbname>?retryWrites=true&w=majority`;
-const client = new MongoClient(uri, { useNewUrlParser: true, useUnifiedTopology: true });
+// middleware
+app.use(cors({ origin: env.corsOrigin }));
+app.use(express.json());
 
+let orderCollection = null;
 
-// api route connect with mongoDB 
-client.connect(err => {
-  const orderCollection = client.db("amazonClone").collection("orders");
+async function connectDB() {
+  if (!env.mongoUri) {
+    console.warn('MongoDB credentials (MONGODB_USERNAME, MONGODB_PASSWORD) not set in .env; order routes will return 503.');
+    return;
+  }
 
-  app.post("/order/details", (req, res) => {
+  const client = new MongoClient(env.mongoUri);
+
+  try {
+    await client.connect();
+    orderCollection = client.db(env.dbName).collection('orders');
+    console.log('Connected to MongoDB');
+  } catch (err) {
+    console.error('MongoDB connection error:', err.message);
+  }
+}
+
+app.post('/order/details', async (req, res) => {
+  if (!orderCollection) {
+    return res.status(503).json({ error: 'Database not connected' });
+  }
+  try {
     const orderOne = req.body;
-    orderCollection.insertOne(orderOne)
-    .then(data => {
-      res.status(201).send(data.insertedCount > 0)
-    }).catch (err => {
-      console.log(err)
-    })
+    if (!orderOne?.paymentIntentId || !Array.isArray(orderOne?.basket) || !orderOne.basket.length) {
+      return res.status(400).json({ error: 'Invalid order payload' });
+    }
+    const result = await orderCollection.insertOne(orderOne);
+    res.status(201).send(result.acknowledged);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to save order' });
+  }
+});
 
-  })
-
-  app.get("/order/details", (req, res) => {
+app.get('/order/details', async (req, res) => {
+  if (!orderCollection) {
+    return res.status(503).json({ error: 'Database not connected' });
+  }
+  try {
     const email = req.query.email;
-    orderCollection.find({"email": email})
-    .toArray(( err, documents ) => {
-        res.send(documents)
-    })
-
-  })
-
+    if (!email) {
+      return res.status(400).json({ error: 'Email query parameter is required' });
+    }
+    const documents = await orderCollection
+      .find({ email })
+      .sort({ created: -1 })
+      .toArray();
+    res.send(documents);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch orders' });
+  }
 });
 
+app.post('/payments/create', async (req, res) => {
+  if (!stripe) {
+    return res.status(503).json({ error: 'Stripe API key not configured' });
+  }
+  try {
+    const total = Number(req.query.total);
+    if (!Number.isInteger(total) || total <= 0) {
+      return res.status(400).json({ error: 'Invalid payment total' });
+    }
 
-app.post("/payments/create", async (req, res) => {
-  const total = req.query.total;
+    console.log('Payment Request Received BOOM!!! for this amount >>> ', total);
 
-  console.log("Payment Request Recieved BOOM!!! for this amount >>> ", total);
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: total, // subunits of the currency
+      currency: 'usd',
+    });
 
-  const paymentIntent = await stripe.paymentIntents.create({
-    amount: total, // subunits of the currency
-    currency: "usd",
+    // OK - Created
+    res.status(201).send({
+      clientSecret: paymentIntent.client_secret,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message || 'Payment creation failed' });
+  }
+});
+
+app.get('/products', async (req, res) => {
+  try {
+    res.status(200).json(PRODUCTS);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load products' });
+  }
+});
+
+app.get('/products/:id', async (req, res) => {
+  const product = PRODUCTS.find((item) => item.id === req.params.id);
+  if (!product) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+  res.status(200).json(product);
+});
+
+app.get('/', (req, res) => {
+  res.status(200).send('hello world');
+});
+
+if (require.main === module) {
+  connectDB().then(() => {
+    app.listen(env.port, () => {
+      console.log(`Server listening on port ${env.port}`);
+    });
   });
+}
 
-  // OK - Created
-  res.status(201).send({
-    clientSecret: paymentIntent.client_secret,
-  });
-});
-
-app.get("/", (req, res) => {
-  res.status(200).send("hello world")
-});
-
-// app listener 
-app.listen(process.env.PORT || port)
+module.exports = { app, connectDB };
